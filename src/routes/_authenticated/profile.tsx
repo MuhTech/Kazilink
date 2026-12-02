@@ -98,53 +98,22 @@ export function ProfilePage() {
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
 
   // Extended Profile Local State (Persisted in localStorage per user)
-  const [skills, setSkills] = useState<string[]>([
-    "Software Development",
-    "Financial Analysis",
-    "Project Management",
-    "English & Kiswahili Translation",
-  ]);
+  const [skills, setSkills] = useState<string[]>([]);
   const [newSkillInput, setNewSkillInput] = useState("");
 
-  const [experiences, setExperiences] = useState<WorkExperience[]>([
-    {
-      id: "exp-1",
-      title: "Senior Accountant",
-      company: "National Microfinance Bank (NMB)",
-      location: "Dar es Salaam",
-      startDate: "2022-01",
-      endDate: "Present",
-      isCurrent: true,
-      description: "Managed financial reporting, internal audits, and TRA tax compliance.",
-    },
-  ]);
+  const [experiences, setExperiences] = useState<WorkExperience[]>([]);
 
-  const [educations, setEducations] = useState<Education[]>([
-    {
-      id: "edu-1",
-      institution: "University of Dar es Salaam (UDSM)",
-      degree: "Bachelor of Commerce in Finance",
-      field: "Finance & Accounting",
-      gradYear: "2021",
-    },
-  ]);
+  const [educations, setEducations] = useState<Education[]>([]);
 
-  const [certificates, setCertificates] = useState<Certificate[]>([
-    {
-      id: "cert-1",
-      name: "CPA (Tanzania)",
-      issuer: "National Board of Accountants and Auditors (NBAA)",
-      issueYear: "2022",
-    },
-  ]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
 
   const [portfolioLinks, setPortfolioLinks] = useState({
-    website: "https://myportfolio.co.tz",
-    linkedin: "https://linkedin.com/in/tanzanian-professional",
-    github: "https://github.com/tanzanian-dev",
+    website: "",
+    linkedin: "",
+    github: "",
   });
 
-  const [resumeFileName, setResumeFileName] = useState<string | null>("CV_Professional_2026.pdf");
+  const [resumeFileName, setResumeFileName] = useState<string | null>(null);
 
   // Fetch Supabase Profile
   const profileQ = useQuery({
@@ -248,13 +217,13 @@ export function ProfilePage() {
   const handleAddExperience = () => {
     const newExp: WorkExperience = {
       id: "exp-" + Date.now(),
-      title: "Position Title",
-      company: "Company Name",
-      location: "Dar es Salaam",
-      startDate: "2023-01",
-      endDate: "Present",
-      isCurrent: true,
-      description: "Key responsibilities and achievements.",
+      title: "",
+      company: "",
+      location: "",
+      startDate: "",
+      endDate: "",
+      isCurrent: false,
+      description: "",
     };
     setExperiences([newExp, ...experiences]);
   };
@@ -262,10 +231,10 @@ export function ProfilePage() {
   const handleAddEducation = () => {
     const newEdu: Education = {
       id: "edu-" + Date.now(),
-      institution: "Institution Name",
-      degree: "Bachelor's Degree",
-      field: "Field of Study",
-      gradYear: "2024",
+      institution: "",
+      degree: "",
+      field: "",
+      gradYear: "",
     };
     setEducations([newEdu, ...educations]);
   };
@@ -274,7 +243,7 @@ export function ProfilePage() {
     const file = e.target.files?.[0];
     if (file) {
       setResumeFileName(file.name);
-      toast.success(`Resume uploaded: ${file.name}`);
+      toast.info(`${file.name} selected. File storage is not connected yet, so it has not been uploaded.`);
     }
   };
 
@@ -334,7 +303,7 @@ export function ProfilePage() {
                 </h3>
                 <p className="text-xs text-muted-foreground flex items-center justify-center gap-1 mt-1">
                   <MapPin className="w-3.5 h-3.5 text-emerald-500" />
-                  {form.location || "Dar es Salaam, Tanzania"}
+                  {form.location || "Add your region"}
                 </p>
               </div>
 
@@ -345,7 +314,7 @@ export function ProfilePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{form.phone || "+255 700 000 000"}</span>
+                  <span>{form.phone || "Add your phone number"}</span>
                 </div>
               </div>
             </Card>
@@ -364,13 +333,16 @@ export function ProfilePage() {
               {resumeFileName ? (
                 <div className="p-3 rounded-xl bg-muted/60 border border-border/60 flex items-center justify-between text-xs">
                   <div className="truncate font-medium text-foreground">{resumeFileName}</div>
-                  <Badge variant="default" className="text-[10px] bg-emerald-600">
-                    Uploaded
+                  <Badge variant="secondary" className="text-[10px]">
+                    Selected locally
                   </Badge>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">No CV file uploaded yet.</p>
+                <p className="text-xs text-muted-foreground">No CV selected yet.</p>
               )}
+              <p className="text-[11px] text-muted-foreground">
+                File storage is not connected yet. Selecting a CV here does not upload or save it.
+              </p>
 
               <div className="space-y-2">
                 <label className="cursor-pointer inline-flex items-center justify-center w-full h-10 px-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold gap-2 transition">
@@ -495,13 +467,16 @@ export function ProfilePage() {
                       <div className="space-y-2">
                         <Label>{t.profile.location} (Mkoa)</Label>
                         <Select
-                          value={form.location || "Dar es Salaam"}
-                          onValueChange={(v) => setForm({ ...form, location: v })}
+                          value={form.location || "__none__"}
+                          onValueChange={(v) =>
+                            setForm({ ...form, location: v === "__none__" ? "" : v })
+                          }
                         >
                           <SelectTrigger className="rounded-xl">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="__none__">Select region…</SelectItem>
                             {TANZANIA_REGIONS.map((r) => (
                               <SelectItem key={r} value={r}>
                                 {r}
