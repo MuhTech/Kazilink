@@ -98,7 +98,7 @@ function Applicants() {
     const { error } = await supabase.from("applications").update({ status }).eq("id", appId);
     if (error) toast.error(error.message);
     else {
-      toast.success("Updated");
+      toast.success(t.employer.statusUpdated);
       await qc.invalidateQueries({ queryKey: ["applicants", id] });
     }
   };
@@ -124,25 +124,25 @@ function Applicants() {
         </p>
         {employerAccessQ.data === false ? (
           <div className="mt-8 rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-sm">
-            You do not have permission to view applicants for this job.
+            {t.employer.accessDenied}
           </div>
         ) : (
         <div className="mt-8 space-y-3">
           {appsQ.data?.length === 0 && (
             <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-              {t.empty.none}
+              {t.employer.noApplicants}
             </div>
           )}
           {appsQ.data?.map((a) => (
             <div key={a.id} className="rounded-lg border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold">{a.profile?.full_name ?? "Anonymous"}</div>
+                  <div className="font-semibold">{a.profile?.full_name ?? t.employer.applicantAnonymous}</div>
                   <div className="text-xs text-muted-foreground">
                     {a.profile?.headline} · {a.profile?.location}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Applied {new Date(a.applied_at).toLocaleString()}
+                    {t.employer.appliedAt} {new Date(a.applied_at).toLocaleString()}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

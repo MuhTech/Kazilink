@@ -34,11 +34,11 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".txt") || file.type && file.type !== "text/plain") {
-      toast.error("For AI text extraction, choose a plain-text .txt file or paste your CV text below. PDF and Word files can be uploaded securely from your profile.");
+      toast.error(t.ai.textResumeOnly);
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Text file must be less than 5MB");
+      toast.error(t.ai.textResumeSizeError);
       return;
     }
 
@@ -119,7 +119,7 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
           <div className="rounded-lg border-2 border-dashed p-6 text-center hover:border-primary transition">
             <UploadCloud className="mx-auto h-8 w-8 text-muted-foreground" />
             <p className="mt-2 text-sm font-medium">
-              Upload a plain-text CV (.TXT) for AI extraction
+              {t.ai.textResumeOnly}
             </p>
             <input
               type="file"

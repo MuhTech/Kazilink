@@ -38,10 +38,10 @@ function MyApplications() {
       .update({ status: "withdrawn" })
       .eq("id", applicationId);
     if (error) {
-      toast.error(error.message);
+      toast.error(t.application.withdrawError);
       return;
     }
-    toast.success("Application withdrawn.");
+    toast.success(t.application.withdrawn);
     await qc.invalidateQueries({ queryKey: ["my-apps", user?.id] });
   };
 
@@ -80,7 +80,7 @@ function MyApplications() {
                     variant="outline"
                     onClick={() => withdraw(a.id)}
                   >
-                    Withdraw
+                    {t.application.withdraw}
                   </Button>
                 )}
               </div>
