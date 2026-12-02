@@ -16,8 +16,7 @@ import type { CandidateRanking } from "@/types";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  job: any;
-  applicants: any[];
+  job: { id: string; title?: string | null };
 }
 
 export function CandidateRankingModal({ open, onOpenChange, job }: Props) {

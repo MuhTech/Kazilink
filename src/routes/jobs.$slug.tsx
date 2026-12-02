@@ -109,27 +109,31 @@ function JobDetail() {
     },
   });
 
-  const applicantsQ = useQuery({
-    queryKey: ["applicants-for-job", jobQ.data?.id],
-    enabled: !!user && !!jobQ.data?.id && (isAdmin || user.id === jobQ.data.posted_by),
+  const employerAccessQ = useQuery({
+    queryKey: ["job-company-access", jobQ.data?.company_id, user?.id],
+    enabled: !!user && !!jobQ.data?.company_id,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("applications")
-        .select("*, profiles(full_name, headline, avatar_path, location, phone)")
-        .eq("job_id", jobQ.data!.id);
-      return (
-        data?.map((a: any) => ({
-          applicant_id: a.applicant_id,
-          full_name: a.profiles?.full_name || "Applicant",
-          headline: a.profiles?.headline || "",
-          location: a.profiles?.location || "",
-          phone: a.profiles?.phone || "",
-        })) || []
-      );
+      const [companyResult, membershipResult] = await Promise.all([
+        supabase
+          .from("companies")
+          .select("id")
+          .eq("id", jobQ.data!.company_id)
+          .eq("owner_id", user!.id)
+          .maybeSingle(),
+        supabase
+          .from("company_members")
+          .select("id")
+          .eq("company_id", jobQ.data!.company_id)
+          .eq("user_id", user!.id)
+          .maybeSingle(),
+      ]);
+      if (companyResult.error) throw companyResult.error;
+      if (membershipResult.error) throw membershipResult.error;
+      return Boolean(companyResult.data || membershipResult.data);
     },
   });
 
-  const isEmployerOwner = user && jobQ.data && (isAdmin || user.id === jobQ.data.posted_by);
+  const isEmployerOwner = Boolean(user && jobQ.data && (isAdmin || employerAccessQ.data));
 
   const apply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,7 +339,7 @@ function JobDetail() {
                 Rank applicants automatically using Gemini candidate scoring engine.
               </p>
               <Button size="sm" onClick={() => setRankingModalOpen(true)} className="w-full gap-2">
-                Rank {applicantsQ.data?.length || 0} Candidates
+                Rank Candidates
               </Button>
             </div>
           )}
@@ -419,7 +423,6 @@ function JobDetail() {
             open={rankingModalOpen}
             onOpenChange={setRankingModalOpen}
             job={job}
-            applicants={applicantsQ.data || []}
           />
         )}
       </main>

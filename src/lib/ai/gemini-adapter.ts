@@ -162,7 +162,7 @@ ${JSON.stringify(jobs.map((j) => ({ id: j.id, title: j.title, location: j.locati
               {
                 text: `Rank applicants for this job posting in Tanzania and return JSON array of advisory match estimates.
 Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }.
-Use only job-related evidence in the supplied skills, headline, cover letter, and location. Do not infer or use age, gender, ethnicity, disability, religion, nationality, family status, or other protected personal characteristics. Do not penalize applicants for missing information. Scores are advisory and must not be treated as automatic hiring decisions.
+Use only job-related evidence in the supplied skills, headline, cover letter, and location. Do not infer or use age, gender, ethnicity, disability, religion, nationality, family status, or other protected personal characteristics. Do not penalize applicants for missing information. No education records are supplied, so set educationScore to a neutral 50 for every applicant. Scores are advisory and must not be treated as automatic hiring decisions.
 
 Job Posting:
 Title: ${job.title}
@@ -410,7 +410,7 @@ Company: ${jobData.companyName || ""}`,
       overall_score: 75,
       skills_score: 75,
       experience_score: 70,
-      education_score: 70,
+      education_score: 50,
       location_score: 75,
       explanation: "Advisory match estimate based on available job-related information.",
       applicant: {
