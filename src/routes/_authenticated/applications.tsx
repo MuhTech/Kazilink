@@ -41,7 +41,7 @@ function MyApplications() {
       toast.error(error.message);
       return;
     }
-    toast.success("Application withdrawn.");
+    toast.success(t.application.withdrawn);
     await qc.invalidateQueries({ queryKey: ["my-apps", user?.id] });
   };
 
