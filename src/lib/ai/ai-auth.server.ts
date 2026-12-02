@@ -94,11 +94,7 @@ export async function getAuthorizedJobApplicants(context: AuthenticatedAiContext
   const isAdministrator = roles.some((role) => role === "admin" || role === "super_admin");
   if (!isAdministrator) {
     const [companyResult, membershipResult] = await Promise.all([
-      supabaseAdmin
-        .from("companies")
-        .select("owner_id")
-        .eq("id", job.company_id)
-        .maybeSingle(),
+      supabaseAdmin.from("companies").select("owner_id").eq("id", job.company_id).maybeSingle(),
       supabaseAdmin
         .from("company_members")
         .select("id")
