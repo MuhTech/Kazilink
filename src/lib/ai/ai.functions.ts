@@ -6,83 +6,88 @@ import type {
   CandidateRanking,
   ParsedResume,
 } from "@/types";
+import { getAuthorizedJobApplicants, requireAuthenticatedAiUser } from "./ai-auth.server";
 
 // These limits cap model cost and payload size before any Gemini request runs.
-// Keep the records deliberately small: callers should send only fields needed by each task.
 const boundedRecord = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .refine((value) => JSON.stringify(value).length <= 12_000, "Input record is too large");
-
 const boundedRecords = z.array(boundedRecord).max(20, "A maximum of 20 records is allowed");
+const accessTokenSchema = z.string().min(1).max(4096);
 
-// Process-local burst guard. This is defense in depth, not a distributed rate limiter:
-// serverless instances can scale independently and reset this map on cold starts.
-// Add an edge/WAF or shared-store rate limit before production traffic.
+// Process-local per-user burst guard. This is defense in depth, not a distributed
+// rate limiter. Configure an edge/WAF or shared-store limiter before public launch.
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_FUNCTION_PER_WINDOW = 30;
+const MAX_REQUESTS_PER_USER_PER_FUNCTION = 20;
 const requestWindows = new Map<string, { startedAt: number; count: number }>();
 
-function enforceRequestLimit(functionName: string): void {
+function enforceRequestLimit(functionName: string, userId: string): void {
   const now = Date.now();
-  const current = requestWindows.get(functionName);
+  const key = `${functionName}:${userId}`;
+  const current = requestWindows.get(key);
 
   if (!current || now - current.startedAt >= WINDOW_MS) {
-    requestWindows.set(functionName, { startedAt: now, count: 1 });
+    requestWindows.set(key, { startedAt: now, count: 1 });
     return;
   }
 
-  if (current.count >= MAX_REQUESTS_PER_FUNCTION_PER_WINDOW) {
+  if (current.count >= MAX_REQUESTS_PER_USER_PER_FUNCTION) {
     throw new Error("Too many AI requests. Please wait one minute and try again.");
   }
 
   current.count += 1;
 }
 
-async function runGuarded<T>(functionName: string, operation: () => Promise<T>): Promise<T> {
-  enforceRequestLimit(functionName);
+async function runGuarded<T>(
+  functionName: string,
+  userId: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  enforceRequestLimit(functionName, userId);
   return operation();
 }
 
 export const parseResumeFn = createServerFn({ method: "POST" })
-  .validator(z.object({ resumeText: z.string().trim().min(1).max(12_000) }))
-  .handler(async ({ data }): Promise<ParsedResume> =>
-    runGuarded("parseResume", async () => {
+  .validator(z.object({ accessToken: accessTokenSchema, resumeText: z.string().trim().min(1).max(12_000) }))
+  .handler(async ({ data }): Promise<ParsedResume> => {
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    return runGuarded("parseResume", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
       return geminiAdapter.parseResume(data.resumeText);
-    }),
-  );
+    });
+  });
 
 export const getRecommendationsFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
+      accessToken: accessTokenSchema,
       profile: boundedRecord,
       jobs: boundedRecords,
     }),
   )
-  .handler(async ({ data }): Promise<AIRecommendation[]> =>
-    runGuarded("getRecommendations", async () => {
+  .handler(async ({ data }): Promise<AIRecommendation[]> => {
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    return runGuarded("getRecommendations", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
       return geminiAdapter.generateJobRecommendations(data.profile, data.jobs);
-    }),
-  );
+    });
+  });
 
 export const rankCandidatesFn = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      job: boundedRecord,
-      candidates: boundedRecords,
-    }),
-  )
-  .handler(async ({ data }): Promise<CandidateRanking[]> =>
-    runGuarded("rankCandidates", async () => {
+  .validator(z.object({ accessToken: accessTokenSchema, jobId: z.string().uuid() }))
+  .handler(async ({ data }): Promise<CandidateRanking[]> => {
+    const { job, candidates } = await getAuthorizedJobApplicants(data.accessToken, data.jobId);
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    return runGuarded("rankCandidates", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
-      return geminiAdapter.rankCandidates(data.job, data.candidates);
-    }),
-  );
+      return geminiAdapter.rankCandidates(job, candidates);
+    });
+  });
 
 export const careerChatFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
+      accessToken: accessTokenSchema,
       history: z
         .array(
           z.object({
@@ -100,37 +105,44 @@ export const careerChatFn = createServerFn({ method: "POST" })
       language: z.enum(["en", "sw"]),
     }),
   )
-  .handler(async ({ data }): Promise<string> =>
-    runGuarded("careerChat", async () => {
+  .handler(async ({ data }): Promise<string> => {
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    if (data.history.some((message) => message.user_id !== context.userId)) {
+      throw new Error("Chat history does not belong to the signed-in account.");
+    }
+
+    return runGuarded("careerChat", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
       return geminiAdapter.careerAssistantChat(
         data.history as AICareerChatMessage[],
         data.userMessage,
         data.language,
       );
-    }),
-  );
+    });
+  });
 
 export const detectFraudFn = createServerFn({ method: "POST" })
-  .validator(z.object({ jobData: boundedRecord }))
-  .handler(async ({ data }): Promise<{ riskScore: number; isFraud: boolean; reason: string }> =>
-    runGuarded("detectFraud", async () => {
+  .validator(z.object({ accessToken: accessTokenSchema, jobData: boundedRecord }))
+  .handler(async ({ data }): Promise<{ riskScore: number; isFraud: boolean; reason: string }> => {
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    return runGuarded("detectFraud", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
       return geminiAdapter.detectJobFraud(data.jobData);
-    }),
-  );
+    });
+  });
 
 export const detectDuplicateJobFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
+      accessToken: accessTokenSchema,
       newJob: boundedRecord,
       existingJobs: boundedRecords,
     }),
   )
-  .handler(
-    async ({ data }): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> =>
-      runGuarded("detectDuplicateJob", async () => {
-        const { geminiAdapter } = await import("./gemini-adapter");
-        return geminiAdapter.detectDuplicateJob(data.newJob, data.existingJobs);
-      }),
-  );
+  .handler(async ({ data }): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> => {
+    const context = await requireAuthenticatedAiUser(data.accessToken);
+    return runGuarded("detectDuplicateJob", context.userId, async () => {
+      const { geminiAdapter } = await import("./gemini-adapter");
+      return geminiAdapter.detectDuplicateJob(data.newJob, data.existingJobs);
+    });
+  });
