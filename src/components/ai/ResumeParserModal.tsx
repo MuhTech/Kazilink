@@ -33,8 +33,12 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".txt") || file.type && file.type !== "text/plain") {
+      toast.error("For AI text extraction, choose a plain-text .txt file or paste your CV text below. PDF and Word files can be uploaded securely from your profile.");
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be less than 5MB");
+      toast.error("Text file must be less than 5MB");
       return;
     }
 
@@ -115,11 +119,11 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
           <div className="rounded-lg border-2 border-dashed p-6 text-center hover:border-primary transition">
             <UploadCloud className="mx-auto h-8 w-8 text-muted-foreground" />
             <p className="mt-2 text-sm font-medium">
-              Click to upload resume file (PDF / DOCX / TXT)
+              Upload a plain-text CV (.TXT) for AI extraction
             </p>
             <input
               type="file"
-              accept=".pdf,.docx,.txt"
+              accept=".txt,text/plain"
               onChange={handleFileUpload}
               className="mt-3 block w-full text-xs text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-primary file:px-4 file:py-2 file:text-xs file:font-semibold file:text-primary-foreground"
             />
