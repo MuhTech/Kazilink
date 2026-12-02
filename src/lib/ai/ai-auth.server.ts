@@ -117,7 +117,7 @@ export async function getAuthorizedJobApplicants(
   const [profilesResult, skillsResult] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, full_name, headline, bio, location, phone")
+      .select("id, full_name, headline, bio, location")
       .in("id", applicantIds),
     supabaseAdmin
       .from("user_skills")
@@ -145,7 +145,6 @@ export async function getAuthorizedJobApplicants(
       headline: profile?.headline ?? "",
       bio: profile?.bio ?? "",
       location: profile?.location ?? "",
-      phone: profile?.phone ?? "",
       skills: skills.get(application.applicant_id) ?? [],
       cover_letter: application.cover_letter ?? "",
       application_status: application.status,
