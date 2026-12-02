@@ -25,6 +25,12 @@ function enforceRequestLimit(functionName: string, userId: string): void {
   const key = `${functionName}:${userId}`;
   const current = requestWindows.get(key);
 
+  if (requestWindows.size > 5_000) {
+    for (const [storedKey, entry] of requestWindows) {
+      if (now - entry.startedAt >= WINDOW_MS) requestWindows.delete(storedKey);
+    }
+  }
+
   if (!current || now - current.startedAt >= WINDOW_MS) {
     requestWindows.set(key, { startedAt: now, count: 1 });
     return;
