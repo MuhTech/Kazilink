@@ -83,7 +83,7 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
         .maybeSingle();
       if (profileReadError) throw profileReadError;
 
-      const updatePayload: Record<string, unknown> = {};
+      const updatePayload: import("@/integrations/supabase/types").Database["public"]["Tables"]["profiles"]["Update"] = {};
       if (result.fullName) updatePayload.full_name = result.fullName;
       if (result.phone) updatePayload.phone = result.phone;
       if (result.location) updatePayload.location = result.location;
