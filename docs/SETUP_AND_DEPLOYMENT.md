@@ -34,6 +34,29 @@ npx supabase db push
 
 Do not apply migrations to a production database until you have reviewed the target project and taken a backup.
 
+### Recent KaziLink migrations
+
+These migrations add the candidate and employer workflows. They must be applied in timestamp order, and only once:
+
+| Migration | Purpose |
+| --- | --- |
+| `20261202130000_harden_signup_role_assignment.sql` | Prevents signup metadata from assigning privileged platform roles. |
+| `20261202150000_persist_candidate_profile_details.sql` | Adds persistent skills, experience, education, certificates, and portfolio links to candidate profiles. |
+| `20261202160000_private_candidate_resume_storage.sql` | Creates the private `candidate-resumes` bucket with owner-only object access. |
+| `20261202170000_secure_employer_applicant_access.sql` | Allows employers to see applicants for jobs they manage, controls CV access, and restricts application updates by role. |
+
+Before running `db push`, make sure the CLI is linked to the correct Supabase project:
+
+```bash
+npx supabase login
+npx supabase link --project-ref your-project-ref
+npx supabase db push
+```
+
+After deployment, verify in Supabase Storage that `candidate-resumes` exists and is **private**. Do not make this bucket public. Test with two separate accounts: a candidate should access their own CV, and an employer should access it only after that candidate applies to one of the employer's jobs.
+
+The profile and CV features will not work against a Supabase project until their migrations have been applied.
+
 ## 3. Local Development
 
 This repository uses npm and the committed `package-lock.json`:
