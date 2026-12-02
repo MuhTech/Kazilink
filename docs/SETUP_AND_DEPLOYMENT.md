@@ -1,58 +1,55 @@
-# KaziLink Connect — Setup & Deployment Guide
+# KaziLink — Setup & Deployment Guide
 
 ## 1. Environment Configuration
 
-Copy `.env.example` to `.env` and fill in required keys:
+Copy `.env.example` to `.env` and configure the values for your Supabase project:
 
 ```env
-# Supabase Configuration
-VITE_SUPABASE_URL=https://your-supabase-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+# Supabase project configuration
+SUPABASE_PROJECT_ID=your-project-ref
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+VITE_SUPABASE_PROJECT_ID=your-project-ref
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 
-# AI Provider Configuration
+# Server-only secret key. Never prefix this with VITE_.
+SUPABASE_SECRET_KEY=your-supabase-secret-key
+# Alternatively, for older projects only:
+# SUPABASE_SERVICE_ROLE_KEY=your-legacy-service-role-jwt
+
+# Server-side Google Gemini API key
 GEMINI_API_KEY=your-gemini-api-key
 ```
 
----
+The `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) must only be configured in the server environment. Never expose it in browser code or a `VITE_` variable.
 
-## 2. Database Migration Execution
+## 2. Database Migrations
 
-Execute the consolidated migration against your Supabase instance:
+Review the SQL migrations in `supabase/migrations/` and apply them to the intended Supabase project in timestamp order. You can use the Supabase CLI:
 
 ```bash
 npx supabase db push
-# Or run migration directly in Supabase SQL Editor:
-# supabase/migrations/20260722170000_kazilink_full_ecosystem.sql
 ```
 
-This sets up:
-
-- Complete database schema & Row Level Security (RLS) policies
-- Role-based permissions matrix
-- AI ecosystem tables & prompt templates
-- Enterprise search tsvector full-text indices and Tanzanian location seed data
-
----
+Do not apply migrations to a production database until you have reviewed the target project and taken a backup.
 
 ## 3. Local Development
 
-Install dependencies and boot the development server on Port 3000:
+This repository uses npm and the committed `package-lock.json`:
 
 ```bash
-bun install
-bun run dev
+npm ci
+npm run dev
 ```
 
-The applet runs on `http://localhost:3000`.
+The development server listens on `http://localhost:3000`.
 
----
-
-## 4. Production Build & Deployment
-
-Build the standalone application bundle:
+## 4. Production Build & Preview
 
 ```bash
-bun run build
-bun run start
+npm run build
+npm run preview
 ```
+
+The preview server listens on `http://localhost:3000`.
