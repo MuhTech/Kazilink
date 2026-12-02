@@ -6,6 +6,7 @@ import {
   parseResumeFn,
   rankCandidatesFn,
 } from "./ai.functions";
+import { supabase } from "@/integrations/supabase/client";
 import type {
   AIProviderAdapter,
   ParsedResume,
@@ -17,22 +18,52 @@ import type {
 const toRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 
+async function getAccessToken(): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  const accessToken = data.session?.access_token;
+  if (error || !accessToken) {
+    throw new Error("Please sign in to use KaziLink AI.");
+  }
+  return accessToken;
+}
+
+async function getOptionalAccessToken(): Promise<string | undefined> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error("Unable to read your sign-in session.");
+  return data.session?.access_token;
+}
+
 const serverGeminiAdapter: AIProviderAdapter = {
   name: "Google Gemini AI Server Adapter",
-  parseResume: (text: string) => parseResumeFn({ data: { resumeText: text } }),
-  generateJobRecommendations: (profile: unknown, jobs: unknown[]) =>
-    getRecommendationsFn({ data: { profile: toRecord(profile), jobs: jobs.map(toRecord) } }),
-  rankCandidates: (job: unknown, candidates: unknown[]) =>
-    rankCandidatesFn({ data: { job: toRecord(job), candidates: candidates.map(toRecord) } }),
-  careerAssistantChat: (
+  parseResume: async (text: string) =>
+    parseResumeFn({ data: { accessToken: await getAccessToken(), resumeText: text } }),
+  generateJobRecommendations: async (profile: unknown, jobs: unknown[]) =>
+    getRecommendationsFn({
+      data: {
+        accessToken: await getAccessToken(),
+        profile: toRecord(profile),
+        jobs: jobs.map(toRecord),
+      },
+    }),
+  rankCandidates: async (jobId: string) =>
+    rankCandidatesFn({ data: { accessToken: await getAccessToken(), jobId } }),
+  careerAssistantChat: async (
     history: AICareerChatMessage[],
     userMessage: string,
     language: "en" | "sw",
-  ) => careerChatFn({ data: { history, userMessage, language } }),
-  detectJobFraud: (jobData: unknown) => detectFraudFn({ data: { jobData: toRecord(jobData) } }),
-  detectDuplicateJob: (newJob: unknown, existingJobs: unknown[]) =>
+  ) =>
+    careerChatFn({
+      data: { accessToken: await getOptionalAccessToken(), history, userMessage, language },
+    }),
+  detectJobFraud: async (jobData: unknown) =>
+    detectFraudFn({ data: { accessToken: await getAccessToken(), jobData: toRecord(jobData) } }),
+  detectDuplicateJob: async (newJob: unknown, existingJobs: unknown[]) =>
     detectDuplicateJobFn({
-      data: { newJob: toRecord(newJob), existingJobs: existingJobs.map(toRecord) },
+      data: {
+        accessToken: await getAccessToken(),
+        newJob: toRecord(newJob),
+        existingJobs: existingJobs.map(toRecord),
+      },
     }),
 };
 
@@ -55,8 +86,8 @@ export class AIService {
     return this.adapter.generateJobRecommendations(profile, jobs);
   }
 
-  async rankCandidates(job: object, candidates: object[]): Promise<CandidateRanking[]> {
-    return this.adapter.rankCandidates(job, candidates);
+  async rankCandidates(jobId: string): Promise<CandidateRanking[]> {
+    return this.adapter.rankCandidates(jobId);
   }
 
   async careerChat(

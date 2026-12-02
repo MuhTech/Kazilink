@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { aiService } from "@/lib/ai/ai-service";
 import { useT } from "@/lib/i18n";
-import { Sparkles, Trophy, CheckCircle, MapPin, Loader2 } from "lucide-react";
+import { Sparkles, Trophy, MapPin, Loader2 } from "lucide-react";
 import type { CandidateRanking } from "@/types";
 
 interface Props {
@@ -20,21 +20,21 @@ interface Props {
   applicants: any[];
 }
 
-export function CandidateRankingModal({ open, onOpenChange, job, applicants }: Props) {
+export function CandidateRankingModal({ open, onOpenChange, job }: Props) {
   const { t } = useT();
   const [loading, setLoading] = useState(false);
   const [rankings, setRankings] = useState<CandidateRanking[]>([]);
 
   useEffect(() => {
-    if (open && job && applicants && applicants.length > 0) {
+    if (open && job?.id) {
       setLoading(true);
       aiService
-        .rankCandidates(job, applicants)
+        .rankCandidates(job.id)
         .then((res) => setRankings(res.sort((a, b) => b.overall_score - a.overall_score)))
         .catch(console.error)
         .finally(() => setLoading(false));
     }
-  }, [open, job, applicants]);
+  }, [open, job?.id]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

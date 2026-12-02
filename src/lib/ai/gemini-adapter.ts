@@ -142,9 +142,13 @@ ${JSON.stringify(jobs.map((j) => ({ id: j.id, title: j.title, location: j.locati
     }
   }
 
-  async rankCandidates(job: any, candidates: any[]): Promise<CandidateRanking[]> {
+  // Called only by the authenticated server function after it has verified
+  // the employer's access to the job and loaded applicants from Supabase.
+  async rankCandidates(job: any, candidates: any[] = []): Promise<CandidateRanking[]> {
     const ai = getGeminiClient();
-    if (!ai || !candidates || candidates.length === 0) {
+    if (!candidates.length) return [];
+
+    if (!ai) {
       return this.heuristicCandidateRankings(job, candidates);
     }
 
@@ -156,53 +160,58 @@ ${JSON.stringify(jobs.map((j) => ({ id: j.id, title: j.title, location: j.locati
             role: "user",
             parts: [
               {
-                text: `Rank applicants for this job posting in Tanzania and return JSON array of rankings.
-Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }
+                text: `Rank applicants for this job posting in Tanzania and return JSON array of advisory match estimates.
+Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }.
+Use only job-related evidence in the supplied skills, headline, cover letter, and location. Do not infer or use age, gender, ethnicity, disability, religion, nationality, family status, or other protected personal characteristics. Do not penalize applicants for missing information. Scores are advisory and must not be treated as automatic hiring decisions.
 
 Job Posting:
 Title: ${job.title}
 Requirements: ${job.requirements}
 Location: ${job.location}
 
-Candidates:
-${JSON.stringify(candidates.map((c) => ({ id: c.applicant_id, name: c.full_name, headline: c.headline, skills: c.skills, bio: c.bio })))}`,
+Candidates (names and phone numbers are deliberately excluded):
+${JSON.stringify(candidates.map((candidate) => ({
+                  id: candidate.applicant_id,
+                  headline: candidate.headline,
+                  skills: candidate.skills,
+                  coverLetter: candidate.cover_letter,
+                  location: candidate.location,
+                })))}`,
               },
             ],
           },
         ],
       });
 
-      const text = response.text || "";
-      const cleaned = text
-        .replace(/```json/g, "")
-        .replace(/```/g, "")
+      const cleaned = (response.text || "")
+        .replace(/\`\`\`json/g, "")
+        .replace(/\`\`\`/g, "")
         .trim();
       const parsedList = JSON.parse(cleaned);
 
-      return candidates.map((c) => {
+      return candidates.map((candidate) => {
         const item = Array.isArray(parsedList)
-          ? parsedList.find((r) => r.applicantId === c.applicant_id)
+          ? parsedList.find((ranking) => ranking.applicantId === candidate.applicant_id)
           : null;
         return {
-          id: c.applicant_id,
+          id: candidate.applicant_id,
           job_id: job.id,
-          applicant_id: c.applicant_id,
-          overall_score: item?.overallScore || 75,
-          skills_score: item?.skillsScore || 75,
-          experience_score: item?.experienceScore || 70,
-          education_score: item?.educationScore || 80,
-          location_score: item?.locationScore || 80,
-          explanation: item?.explanation || "Strong general match based on profile qualifications.",
+          applicant_id: candidate.applicant_id,
+          overall_score: item?.overallScore ?? 75,
+          skills_score: item?.skillsScore ?? 75,
+          experience_score: item?.experienceScore ?? 70,
+          education_score: item?.educationScore ?? 70,
+          location_score: item?.locationScore ?? 75,
+          explanation: item?.explanation || "Advisory match estimate based on available job-related information.",
           applicant: {
-            full_name: c.full_name || "Applicant",
-            headline: c.headline || "",
-            location: c.location || "",
-            phone: c.phone || "",
+            full_name: candidate.full_name || "Applicant",
+            headline: candidate.headline || "",
+            location: candidate.location || "",
           },
         };
       });
-    } catch (err) {
-      console.warn("[GeminiAdapter] Candidate ranking fallback:", err);
+    } catch (error) {
+      console.warn("[GeminiAdapter] Candidate ranking fallback:", error);
       return this.heuristicCandidateRankings(job, candidates);
     }
   }
@@ -394,24 +403,24 @@ Company: ${jobData.companyName || ""}`,
   }
 
   private heuristicCandidateRankings(job: any, candidates: any[]): CandidateRanking[] {
-    return candidates.map((c) => ({
-      id: c.applicant_id,
+    return candidates.map((candidate) => ({
+      id: candidate.applicant_id,
       job_id: job.id,
-      applicant_id: c.applicant_id,
-      overall_score: 80,
-      skills_score: 80,
-      experience_score: 75,
-      education_score: 85,
-      location_score: 80,
-      explanation: "Qualified candidate with matching background and skills.",
+      applicant_id: candidate.applicant_id,
+      overall_score: 75,
+      skills_score: 75,
+      experience_score: 70,
+      education_score: 70,
+      location_score: 75,
+      explanation: "Advisory match estimate based on available job-related information.",
       applicant: {
-        full_name: c.full_name || "Applicant",
-        headline: c.headline || "",
-        location: c.location || "",
-        phone: c.phone || "",
+        full_name: candidate.full_name || "Applicant",
+        headline: candidate.headline || "",
+        location: candidate.location || "",
       },
     }));
   }
+
 }
 
 export const geminiAdapter = new GeminiAIAdapter();

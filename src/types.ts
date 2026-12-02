@@ -175,7 +175,7 @@ export interface AIProviderAdapter {
   name: string;
   parseResume(text: string): Promise<ParsedResume>;
   generateJobRecommendations(profile: any, jobs: any[]): Promise<AIRecommendation[]>;
-  rankCandidates(job: any, candidates: any[]): Promise<CandidateRanking[]>;
+  rankCandidates(jobId: string): Promise<CandidateRanking[]>;
   careerAssistantChat(
     history: AICareerChatMessage[],
     userMessage: string,
