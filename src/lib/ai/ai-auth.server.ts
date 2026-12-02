@@ -120,7 +120,7 @@ export async function getAuthorizedJobApplicants(context: AuthenticatedAiContext
 
   const { data: applications, error: applicationsError } = await supabaseAdmin
     .from("applications")
-    .select("id, applicant_id, cover_letter, resume_path, status, applied_at")
+    .select("applicant_id, cover_letter")
     .eq("job_id", job.id)
     .order("applied_at", { ascending: false })
     .limit(20);
@@ -137,7 +137,7 @@ export async function getAuthorizedJobApplicants(context: AuthenticatedAiContext
   const [profilesResult, skillsResult] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, full_name, headline, bio, location")
+      .select("id, full_name, headline, location")
       .in("id", applicantIds),
     supabaseAdmin
       .from("user_skills")
@@ -163,12 +163,9 @@ export async function getAuthorizedJobApplicants(context: AuthenticatedAiContext
       applicant_id: application.applicant_id,
       full_name: profile?.full_name ?? "Applicant",
       headline: profile?.headline ?? "",
-      bio: profile?.bio ?? "",
       location: profile?.location ?? "",
       skills: skills.get(application.applicant_id) ?? [],
       cover_letter: application.cover_letter ?? "",
-      application_status: application.status,
-      resume_available: Boolean(application.resume_path),
     };
   });
 
