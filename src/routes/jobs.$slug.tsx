@@ -68,6 +68,7 @@ function JobDetail() {
         job_id: jobQ.data.id,
         applicant_id: user.id,
         cover_letter: "Submitted via KaziLink 1-Click AI Career Profile.",
+        resume_path: resumeQ.data?.resume_path ?? null,
       });
       if (error) {
         toast.error(error.message);
@@ -109,6 +110,22 @@ function JobDetail() {
     },
   });
 
+  const resumeQ = useQuery({
+    queryKey: ["candidate-resume", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("user_resumes")
+        .select("resume_path")
+        .eq("user_id", user!.id)
+        .order("parsed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const employerAccessQ = useQuery({
     queryKey: ["job-company-access", jobQ.data?.company_id, user?.id],
     enabled: !!user && !!jobQ.data?.company_id,
@@ -144,18 +161,53 @@ function JobDetail() {
     if (!jobQ.data) return;
     setSubmitting(true);
     try {
-      let resume_path: string | null = null;
+      let resume_path: string | null = resumeQ.data?.resume_path ?? null;
       if (file) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast.error("Resume must be under 5 MB");
+        const extension = file.name.split(".").pop()?.toLowerCase();
+        const mimeByExtension: Record<string, string> = {
+          pdf: "application/pdf",
+          doc: "application/msword",
+          docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        };
+        if (!extension || !mimeByExtension[extension]) {
+          toast.error("Choose a PDF, DOC, or DOCX resume.");
           return;
         }
-        const path = `${user.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-        const { error: upErr } = await supabase.storage
-          .from("resumes")
-          .upload(path, file, { upsert: false });
-        if (upErr) {
-          toast.error(upErr.message);
+        if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+          toast.error("Resume must be between 1 byte and 10 MB.");
+          return;
+        }
+        if (file.type && file.type !== mimeByExtension[extension]) {
+          toast.error("The file type does not match its extension.");
+          return;
+        }
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+        const uniqueName =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const path = `${user.id}/${uniqueName}-${safeName}`;
+        const { error: uploadError } = await supabase.storage
+          .from("candidate-resumes")
+          .upload(path, file, {
+            cacheControl: "3600",
+            contentType: mimeByExtension[extension],
+            upsert: false,
+          });
+        if (uploadError) {
+          toast.error(uploadError.message);
+          return;
+        }
+        const { error: recordError } = await supabase.from("user_resumes").insert({
+          user_id: user.id,
+          resume_path: path,
+          file_name: file.name,
+          parsed_data: {},
+          extracted_skills: [],
+        });
+        if (recordError) {
+          await supabase.storage.from("candidate-resumes").remove([path]);
+          toast.error(recordError.message);
           return;
         }
         resume_path = path;
@@ -174,6 +226,7 @@ function JobDetail() {
       setCover("");
       setFile(null);
       await qc.invalidateQueries({ queryKey: ["application", slug, user.id] });
+      await qc.invalidateQueries({ queryKey: ["candidate-resume", user.id] });
     } finally {
       setSubmitting(false);
     }
@@ -370,7 +423,7 @@ function JobDetail() {
                 />
                 <input
                   type="file"
-                  accept="application/pdf,.docx,.txt"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
                 />

@@ -65,6 +65,16 @@ const initial: FormState = {
   skills: "",
 };
 
+async function getManagedCompanyIds(userId: string): Promise<string[]> {
+  const [owned, memberships] = await Promise.all([
+    supabase.from("companies").select("id").eq("owner_id", userId),
+    supabase.from("company_members").select("company_id").eq("user_id", userId),
+  ]);
+  if (owned.error) throw owned.error;
+  if (memberships.error) throw memberships.error;
+  return [...new Set([...(owned.data ?? []).map((company) => company.id), ...(memberships.data ?? []).map((membership) => membership.company_id)])];
+}
+
 function EmployerJobs() {
   const { user } = useAuth();
   const { t } = useT();
@@ -75,13 +85,16 @@ function EmployerJobs() {
   const companiesQ = useQuery({
     queryKey: ["my-companies-min", user?.id],
     enabled: !!user,
-    queryFn: async () =>
-      (
-        await supabase
-          .from("companies")
-          .select("id, name, verification_status")
-          .eq("owner_id", user!.id)
-      ).data ?? [],
+    queryFn: async () => {
+      const companyIds = await getManagedCompanyIds(user!.id);
+      if (companyIds.length === 0) return [];
+      const { data, error } = await supabase
+        .from("companies")
+        .select("id, name, verification_status")
+        .in("id", companyIds);
+      if (error) throw error;
+      return data ?? [];
+    },
   });
 
   const catsQ = useQuery({
@@ -95,20 +108,15 @@ function EmployerJobs() {
     queryKey: ["employer-jobs", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const compIds =
-        (await supabase.from("companies").select("id").eq("owner_id", user!.id)).data?.map(
-          (c) => c.id,
-        ) ?? [];
-      if (compIds.length === 0) return [];
-      return (
-        (
-          await supabase
-            .from("jobs")
-            .select("id, slug, title, status, applications_count, created_at, companies(name)")
-            .in("company_id", compIds)
-            .order("created_at", { ascending: false })
-        ).data ?? []
-      );
+      const companyIds = await getManagedCompanyIds(user!.id);
+      if (companyIds.length === 0) return [];
+      const { data, error } = await supabase
+        .from("jobs")
+        .select("id, slug, title, status, applications_count, created_at, companies(name)")
+        .in("company_id", companyIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
