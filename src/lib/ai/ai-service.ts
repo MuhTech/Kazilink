@@ -27,6 +27,12 @@ async function getAccessToken(): Promise<string> {
   return accessToken;
 }
 
+async function getOptionalAccessToken(): Promise<string | undefined> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error("Unable to read your sign-in session.");
+  return data.session?.access_token;
+}
+
 const serverGeminiAdapter: AIProviderAdapter = {
   name: "Google Gemini AI Server Adapter",
   parseResume: async (text: string) =>
@@ -47,7 +53,7 @@ const serverGeminiAdapter: AIProviderAdapter = {
     language: "en" | "sw",
   ) =>
     careerChatFn({
-      data: { accessToken: await getAccessToken(), history, userMessage, language },
+      data: { accessToken: await getOptionalAccessToken(), history, userMessage, language },
     }),
   detectJobFraud: async (jobData: unknown) =>
     detectFraudFn({ data: { accessToken: await getAccessToken(), jobData: toRecord(jobData) } }),
