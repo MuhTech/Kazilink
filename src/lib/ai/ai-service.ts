@@ -1,4 +1,11 @@
-import { geminiAdapter } from "./gemini-adapter";
+import {
+  careerChatFn,
+  detectDuplicateJobFn,
+  detectFraudFn,
+  getRecommendationsFn,
+  parseResumeFn,
+  rankCandidatesFn,
+} from "./ai.functions";
 import type {
   AIProviderAdapter,
   ParsedResume,
@@ -7,8 +14,30 @@ import type {
   AICareerChatMessage,
 } from "@/types";
 
+const toRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+
+const serverGeminiAdapter: AIProviderAdapter = {
+  name: "Google Gemini AI Server Adapter",
+  parseResume: (text: string) => parseResumeFn({ data: { resumeText: text } }),
+  generateJobRecommendations: (profile: unknown, jobs: unknown[]) =>
+    getRecommendationsFn({ data: { profile: toRecord(profile), jobs: jobs.map(toRecord) } }),
+  rankCandidates: (job: unknown, candidates: unknown[]) =>
+    rankCandidatesFn({ data: { job: toRecord(job), candidates: candidates.map(toRecord) } }),
+  careerAssistantChat: (
+    history: AICareerChatMessage[],
+    userMessage: string,
+    language: "en" | "sw",
+  ) => careerChatFn({ data: { history, userMessage, language } }),
+  detectJobFraud: (jobData: unknown) => detectFraudFn({ data: { jobData: toRecord(jobData) } }),
+  detectDuplicateJob: (newJob: unknown, existingJobs: unknown[]) =>
+    detectDuplicateJobFn({
+      data: { newJob: toRecord(newJob), existingJobs: existingJobs.map(toRecord) },
+    }),
+};
+
 export class AIService {
-  private adapter: AIProviderAdapter = geminiAdapter;
+  private adapter: AIProviderAdapter = serverGeminiAdapter;
 
   setAdapter(newAdapter: AIProviderAdapter) {
     this.adapter = newAdapter;
@@ -22,11 +51,11 @@ export class AIService {
     return this.adapter.parseResume(resumeText);
   }
 
-  async getRecommendations(profile: any, jobs: any[]): Promise<AIRecommendation[]> {
+  async getRecommendations(profile: object, jobs: object[]): Promise<AIRecommendation[]> {
     return this.adapter.generateJobRecommendations(profile, jobs);
   }
 
-  async rankCandidates(job: any, candidates: any[]): Promise<CandidateRanking[]> {
+  async rankCandidates(job: object, candidates: object[]): Promise<CandidateRanking[]> {
     return this.adapter.rankCandidates(job, candidates);
   }
 
@@ -39,14 +68,14 @@ export class AIService {
   }
 
   async detectFraud(
-    jobData: any,
+    jobData: object,
   ): Promise<{ riskScore: number; isFraud: boolean; reason: string }> {
     return this.adapter.detectJobFraud(jobData);
   }
 
   async detectDuplicateJob(
-    newJob: any,
-    existingJobs: any[],
+    newJob: object,
+    existingJobs: object[],
   ): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> {
     return this.adapter.detectDuplicateJob(newJob, existingJobs);
   }
