@@ -9,7 +9,7 @@ Five AI server functions require a valid Supabase access token. The server verif
 - Career chat history is rejected if it belongs to another signed-in account. The public welcome message is allowed as context when a user signs in.
 - Candidate ranking requires an `employer`, `recruiter`, `admin`, or `super_admin` role.
 - The requested job is fetched with the caller's verified Supabase session, so the database's Row Level Security and company-management policies must permit access.
-- Applicant applications, profiles, and skills are loaded server-side only after job access is confirmed. Candidate details sent by the browser are no longer accepted as ranking input.
+- Applicant applications, profiles, and skills are loaded server-side only after job access is confirmed. Candidate details sent by the browser are no longer accepted as ranking input. Names and phone numbers are not sent to Gemini for candidate scoring.
 - The server needs `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the existing server-only `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) for the protected applicant/profile lookup.
 
 ## Input and cost limits
