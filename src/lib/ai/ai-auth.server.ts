@@ -77,11 +77,10 @@ export async function requireAiRole(
  * from the browser payload.
  */
 export async function getAuthorizedJobApplicants(
-  accessToken: string,
+  context: AuthenticatedAiContext,
   jobId: string,
 ) {
-  const context = await requireAuthenticatedAiUser(accessToken);
-  const roles = await requireAiRole(context, [
+  await requireAiRole(context, [
     "employer",
     "recruiter",
     "admin",
