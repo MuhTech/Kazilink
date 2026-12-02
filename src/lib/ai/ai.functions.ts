@@ -57,7 +57,7 @@ export const parseResumeFn = createServerFn({ method: "POST" })
     z.object({ accessToken: accessTokenSchema, resumeText: z.string().trim().min(1).max(12_000) }),
   )
   .handler(async ({ data }): Promise<ParsedResume> => {
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
+    const aiAuth = await import("./ai-auth.server");
     const context = await aiAuth.requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("parseResume", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
@@ -74,7 +74,7 @@ export const getRecommendationsFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }): Promise<AIRecommendation[]> => {
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
+    const aiAuth = await import("./ai-auth.server");
     const context = await aiAuth.requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("getRecommendations", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
@@ -117,7 +117,7 @@ export const careerChatFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<string> => {
     const context = data.accessToken
-      ? await (await import("./ai-auth.server")).aiAuth.requireAuthenticatedAiUser(data.accessToken)
+      ? await (await import("./ai-auth.server")).requireAuthenticatedAiUser(data.accessToken)
       : null;
     const expectedUserId = context?.userId ?? "guest";
     if (
@@ -143,7 +143,7 @@ export const careerChatFn = createServerFn({ method: "POST" })
 export const detectFraudFn = createServerFn({ method: "POST" })
   .validator(z.object({ accessToken: accessTokenSchema, jobData: boundedRecord }))
   .handler(async ({ data }): Promise<{ riskScore: number; isFraud: boolean; reason: string }> => {
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
+    const aiAuth = await import("./ai-auth.server");
     const context = await aiAuth.requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("detectFraud", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
@@ -161,7 +161,7 @@ export const detectDuplicateJobFn = createServerFn({ method: "POST" })
   )
   .handler(
     async ({ data }): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> => {
-      const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
+      const aiAuth = await import("./ai-auth.server");
       const context = await aiAuth.requireAuthenticatedAiUser(data.accessToken);
       return runGuarded("detectDuplicateJob", context.userId, async () => {
         const { geminiAdapter } = await import("./gemini-adapter");
