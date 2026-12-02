@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { aiService } from "@/lib/ai/ai-service";
 import { useT } from "@/lib/i18n";
-import { Sparkles, Trophy, CheckCircle, MapPin, Loader2 } from "lucide-react";
+import { Sparkles, Trophy, MapPin, Loader2 } from "lucide-react";
 import type { CandidateRanking } from "@/types";
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
   applicants: any[];
 }
 
-export function CandidateRankingModal({ open, onOpenChange, job, applicants }: Props) {
+export function CandidateRankingModal({ open, onOpenChange, job }: Props) {
   const { t } = useT();
   const [loading, setLoading] = useState(false);
   const [rankings, setRankings] = useState<CandidateRanking[]>([]);
