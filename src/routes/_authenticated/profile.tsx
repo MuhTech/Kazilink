@@ -157,14 +157,20 @@ export function ProfilePage() {
       needsLegacyMigration && (profile.skills?.length ?? 0) === 0
         ? readLegacy<string[]>(`kazilink_skills_${user.id}`, profile.skills ?? [])
         : profile.skills ?? [];
+    const savedExperiences = Array.isArray(profile.experience)
+      ? (profile.experience as WorkExperience[])
+      : [];
+    const savedEducations = Array.isArray(profile.education)
+      ? (profile.education as Education[])
+      : [];
     const nextExperiences =
-      needsLegacyMigration && (profile.experience?.length ?? 0) === 0
-        ? readLegacy<WorkExperience[]>(`kazilink_exp_${user.id}`, profile.experience as WorkExperience[])
-        : (profile.experience as WorkExperience[]) ?? [];
+      needsLegacyMigration && savedExperiences.length === 0
+        ? readLegacy<WorkExperience[]>(`kazilink_exp_${user.id}`, savedExperiences)
+        : savedExperiences;
     const nextEducations =
-      needsLegacyMigration && (profile.education?.length ?? 0) === 0
-        ? readLegacy<Education[]>(`kazilink_edu_${user.id}`, profile.education as Education[])
-        : (profile.education as Education[]) ?? [];
+      needsLegacyMigration && savedEducations.length === 0
+        ? readLegacy<Education[]>(`kazilink_edu_${user.id}`, savedEducations)
+        : savedEducations;
 
     setSkills(nextSkills);
     setExperiences(nextExperiences);
