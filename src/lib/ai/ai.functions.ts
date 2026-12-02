@@ -52,7 +52,6 @@ export const parseResumeFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<ParsedResume> => {
     const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
     const context = await requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("parseResume", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
@@ -92,7 +91,7 @@ export const rankCandidatesFn = createServerFn({ method: "POST" })
 export const careerChatFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
-      accessToken: accessTokenSchema,
+      accessToken: accessTokenSchema.optional(),
       history: z
         .array(
           z.object({
@@ -111,13 +110,21 @@ export const careerChatFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }): Promise<string> => {
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
-    const context = await requireAuthenticatedAiUser(data.accessToken);
-    if (data.history.some((message) => message.user_id !== context.userId)) {
+    const context = data.accessToken
+      ? await (await import("./ai-auth.server")).requireAuthenticatedAiUser(data.accessToken)
+      : null;
+    const expectedUserId = context?.userId ?? "guest";
+    if (
+      data.history.some(
+        (message) =>
+          message.user_id !== expectedUserId &&
+          !(context && message.user_id === "guest" && message.role === "assistant"),
+      )
+    ) {
       throw new Error("Chat history does not belong to the signed-in account.");
     }
 
-    return runGuarded("careerChat", context.userId, async () => {
+    return runGuarded("careerChat", expectedUserId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
       return geminiAdapter.careerAssistantChat(
         data.history as AICareerChatMessage[],
