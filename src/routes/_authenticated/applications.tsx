@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n";
 import { AppNav } from "@/components/AppNav";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/applications")({
   head: () => ({
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/_authenticated/applications")({
 function MyApplications() {
   const { user } = useAuth();
   const { t } = useT();
+  const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["my-apps", user?.id],
     enabled: !!user,
@@ -29,6 +32,19 @@ function MyApplications() {
       ).data ?? [],
   });
 
+  const withdraw = async (applicationId: string) => {
+    const { error } = await supabase
+      .from("applications")
+      .update({ status: "withdrawn" })
+      .eq("id", applicationId);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Application withdrawn.");
+    await qc.invalidateQueries({ queryKey: ["my-apps", user?.id] });
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <AppNav />
@@ -41,20 +57,34 @@ function MyApplications() {
             </div>
           )}
           {q.data?.map((a) => (
-            <Link
+            <div
               key={a.id}
-              to="/jobs/$slug"
-              params={{ slug: a.jobs!.slug }}
-              className="flex items-center justify-between rounded-lg border bg-card p-4 hover:border-primary"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
             >
-              <div>
+              <Link
+                to="/jobs/$slug"
+                params={{ slug: a.jobs!.slug }}
+                className="min-w-0 flex-1 hover:text-primary"
+              >
                 <div className="font-medium">{a.jobs?.title}</div>
                 <div className="text-xs text-muted-foreground">
                   {a.jobs?.companies?.name} · {new Date(a.applied_at).toLocaleDateString()}
                 </div>
+              </Link>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{a.status}</Badge>
+                {!["withdrawn", "hired", "rejected"].includes(a.status) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => withdraw(a.id)}
+                  >
+                    Withdraw
+                  </Button>
+                )}
               </div>
-              <Badge variant="secondary">{a.status}</Badge>
-            </Link>
+            </div>
           ))}
         </div>
       </main>
