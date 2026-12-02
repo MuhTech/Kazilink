@@ -26,15 +26,15 @@ export function CandidateRankingModal({ open, onOpenChange, job, applicants }: P
   const [rankings, setRankings] = useState<CandidateRanking[]>([]);
 
   useEffect(() => {
-    if (open && job && applicants && applicants.length > 0) {
+    if (open && job?.id) {
       setLoading(true);
       aiService
-        .rankCandidates(job, applicants)
+        .rankCandidates(job.id)
         .then((res) => setRankings(res.sort((a, b) => b.overall_score - a.overall_score)))
         .catch(console.error)
         .finally(() => setLoading(false));
     }
-  }, [open, job, applicants]);
+  }, [open, job?.id]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
