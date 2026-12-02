@@ -1,11 +1,12 @@
 # AI endpoint security notes
 
-All six Gemini-backed server functions require a Supabase access token. The server verifies the token with Supabase Auth using `auth.getUser(accessToken)`; user IDs and roles supplied by the browser are never treated as proof of identity.
+## Authentication and authorization
 
-## Authorization and data handling
+Five AI server functions require a valid Supabase access token. The server verifies it with Supabase Auth using `auth.getUser(accessToken)`; user IDs and roles supplied by the browser are never treated as proof of identity.
 
-- Resume parsing, job recommendations, career chat, fraud checks, and duplicate checks require a valid signed-in session.
-- Career chat history is rejected if any message belongs to a different user ID.
+- Resume parsing, job recommendations, fraud checks, and duplicate checks require a valid signed-in session.
+- Career chat remains available to visitors without an account. Signed-in chat requests are verified; anonymous chat is grouped under a guest rate-limit bucket and must be protected by deployment-edge/WAF limits before public launch.
+- Career chat history is rejected if it belongs to another signed-in account. The public welcome message is allowed as context when a user signs in.
 - Candidate ranking requires an `employer`, `recruiter`, `admin`, or `super_admin` role.
 - The requested job is fetched with the caller's verified Supabase session, so the database's Row Level Security and company-management policies must permit access.
 - Applicant applications, profiles, and skills are loaded server-side only after job access is confirmed. Candidate details sent by the browser are no longer accepted as ranking input.
@@ -17,7 +18,7 @@ All six Gemini-backed server functions require a Supabase access token. The serv
 - Career chat accepts at most 10 history messages, each at most 3,000 characters, and a current message up to 4,000 characters.
 - Job and candidate lists are limited to 20 records.
 - Each JSON record is limited to approximately 12 KB when serialized.
-- Each AI function has a process-local limit of 20 requests per user per minute.
+- Authenticated AI functions have a process-local limit of 20 requests per user per minute. Anonymous career chat shares a process-local guest bucket.
 
 ## Remaining production controls
 
