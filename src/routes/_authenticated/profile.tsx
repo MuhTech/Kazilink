@@ -113,7 +113,24 @@ export function ProfilePage() {
     github: "",
   });
 
-  const [resumeFileName, setResumeFileName] = useState<string | null>(null);
+  const [resumeUploading, setResumeUploading] = useState(false);
+
+  // Fetch the latest private CV record for this candidate.
+  const resumeQ = useQuery({
+    queryKey: ["candidate-resume", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("user_resumes")
+        .select("id, resume_path, file_name, parsed_at")
+        .eq("user_id", user!.id)
+        .order("parsed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
 
   // Fetch Supabase Profile
   const profileQ = useQuery({
@@ -274,12 +291,79 @@ export function ProfilePage() {
     setEducations([newEdu, ...educations]);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setResumeFileName(file.name);
-      toast.info(`${file.name} selected. File storage is not connected yet, so it has not been uploaded.`);
+    e.target.value = "";
+    if (!file || !user?.id) return;
+
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const mimeByExtension: Record<string, string> = {
+      pdf: "application/pdf",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    };
+    if (!extension || !mimeByExtension[extension]) {
+      toast.error("Choose a PDF, DOC, or DOCX file.");
+      return;
     }
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      toast.error("Your CV must be between 1 byte and 10 MB.");
+      return;
+    }
+    if (file.type && file.type !== mimeByExtension[extension]) {
+      toast.error("The file type does not match its extension.");
+      return;
+    }
+
+    setResumeUploading(true);
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+      const uniqueName =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const path = `${user.id}/${uniqueName}-${safeName}`;
+      const { error: uploadError } = await supabase.storage
+        .from("candidate-resumes")
+        .upload(path, file, {
+          cacheControl: "3600",
+          contentType: mimeByExtension[extension],
+          upsert: false,
+        });
+      if (uploadError) throw uploadError;
+
+      const { error: recordError } = await supabase.from("user_resumes").insert({
+        user_id: user.id,
+        resume_path: path,
+        file_name: file.name,
+        parsed_data: {},
+        extracted_skills: [],
+      });
+      if (recordError) {
+        await supabase.storage.from("candidate-resumes").remove([path]);
+        throw recordError;
+      }
+
+      await qc.invalidateQueries({ queryKey: ["candidate-resume", user.id] });
+      toast.success("Your CV was uploaded securely.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "CV upload failed. Please try again.");
+    } finally {
+      setResumeUploading(false);
+    }
+  };
+
+  const handleDownloadResume = async () => {
+    const path = resumeQ.data?.resume_path;
+    if (!path) return;
+    const { data, error } = await supabase.storage
+      .from("candidate-resumes")
+      .createSignedUrl(path, 60);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -365,28 +449,39 @@ export function ProfilePage() {
                 </Badge>
               </div>
 
-              {resumeFileName ? (
-                <div className="p-3 rounded-xl bg-muted/60 border border-border/60 flex items-center justify-between text-xs">
-                  <div className="truncate font-medium text-foreground">{resumeFileName}</div>
-                  <Badge variant="secondary" className="text-[10px]">
-                    Selected locally
-                  </Badge>
+              {resumeQ.data?.file_name ? (
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-muted/60 border border-border/60 flex items-center justify-between text-xs">
+                    <div className="truncate font-medium text-foreground">{resumeQ.data.file_name}</div>
+                    <Badge variant="secondary" className="text-[10px]">
+                      Uploaded
+                    </Badge>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleDownloadResume}
+                    className="w-full h-9 rounded-xl text-xs"
+                  >
+                    Download CV
+                  </Button>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">No CV selected yet.</p>
+                <p className="text-xs text-muted-foreground">No CV uploaded yet.</p>
               )}
               <p className="text-[11px] text-muted-foreground">
-                File storage is not connected yet. Selecting a CV here does not upload or save it.
+                Your CV is stored privately. Only your account can access the file.
               </p>
 
               <div className="space-y-2">
                 <label className="cursor-pointer inline-flex items-center justify-center w-full h-10 px-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold gap-2 transition">
                   <UploadCloud className="w-4 h-4" />
-                  <span>Upload New Resume File</span>
+                  <span>{resumeUploading ? "Uploading CV..." : "Upload New Resume File"}</span>
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx"
                     onChange={handleFileUpload}
+                    disabled={resumeUploading}
                     className="hidden"
                   />
                 </label>

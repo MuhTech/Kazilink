@@ -849,6 +849,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_resumes: {
+        Row: {
+          extracted_skills: string[] | null;
+          file_name: string | null;
+          id: string;
+          parsed_at: string;
+          parsed_data: Json;
+          resume_path: string;
+          user_id: string;
+        };
+        Insert: {
+          extracted_skills?: string[] | null;
+          file_name?: string | null;
+          id?: string;
+          parsed_at?: string;
+          parsed_data?: Json;
+          resume_path: string;
+          user_id: string;
+        };
+        Update: {
+          extracted_skills?: string[] | null;
+          file_name?: string | null;
+          id?: string;
+          parsed_at?: string;
+          parsed_data?: Json;
+          resume_path?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       user_roles: {
         Row: {
           created_at: string;
