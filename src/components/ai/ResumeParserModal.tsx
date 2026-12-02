@@ -76,25 +76,56 @@ export function ResumeParserModal({ open, onOpenChange, onParsed }: Props) {
   const applyToProfile = async () => {
     if (!result || !user) return;
     try {
-      const updatePayload: any = {};
+      const { data: currentProfile, error: profileReadError } = await supabase
+        .from("profiles")
+        .select("skills, extended_profile_migrated_at")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (profileReadError) throw profileReadError;
+
+      const updatePayload: Record<string, unknown> = {};
       if (result.fullName) updatePayload.full_name = result.fullName;
       if (result.phone) updatePayload.phone = result.phone;
       if (result.location) updatePayload.location = result.location;
       if (result.headline) updatePayload.headline = result.headline;
       if (result.summary) updatePayload.bio = result.summary;
 
-      await supabase.from("profiles").update(updatePayload).eq("id", user.id);
+      if (result.skills?.length) {
+        let legacySkills: string[] = [];
+        if (!currentProfile?.extended_profile_migrated_at) {
+          try {
+            const saved = localStorage.getItem(`kazilink_skills_${user.id}`);
+            legacySkills = saved ? (JSON.parse(saved) as string[]) : [];
+          } catch {
+            legacySkills = [];
+          }
+        }
+        const extractedSkills = result.skills.map((skill) => skill.trim()).filter(Boolean);
+        const mergedSkills = [
+          ...new Set([...(currentProfile?.skills ?? []), ...legacySkills, ...extractedSkills]),
+        ];
+        updatePayload.skills = mergedSkills;
+        updatePayload.extended_profile_migrated_at =
+          currentProfile?.extended_profile_migrated_at ?? new Date().toISOString();
 
-      if (result.skills && result.skills.length > 0) {
-        const userSkillsInsert = result.skills.map((skill) => ({
+        const userSkillsInsert = extractedSkills.map((skill) => ({
           user_id: user.id,
-          skill: skill.trim(),
+          skill,
           source: "ai_extracted" as const,
         }));
-        await supabase
-          .from("user_skills")
-          .upsert(userSkillsInsert, { onConflict: "user_id,skill" });
+        if (userSkillsInsert.length) {
+          const { error: skillsError } = await supabase
+            .from("user_skills")
+            .upsert(userSkillsInsert, { onConflict: "user_id,skill" });
+          if (skillsError) throw skillsError;
+        }
       }
+
+      const { error: profileUpdateError } = await supabase
+        .from("profiles")
+        .update(updatePayload)
+        .eq("id", user.id);
+      if (profileUpdateError) throw profileUpdateError;
 
       toast.success("Profile automatically updated with AI extracted details!");
       if (onParsed) onParsed(result);
