@@ -156,16 +156,24 @@ ${JSON.stringify(jobs.map((j) => ({ id: j.id, title: j.title, location: j.locati
             role: "user",
             parts: [
               {
-                text: `Rank applicants for this job posting in Tanzania and return JSON array of rankings.
-Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }
+                text: `Rank applicants for this job posting in Tanzania and return JSON array of advisory match estimates.
+Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }.
+Use only job-related evidence in the supplied skills, headline, cover letter, and location. Do not infer or use age, gender, ethnicity, disability, religion, nationality, family status, or other protected personal characteristics. Do not penalize applicants for missing information. Scores are advisory and must not be treated as automatic hiring decisions.
 
 Job Posting:
 Title: ${job.title}
 Requirements: ${job.requirements}
 Location: ${job.location}
 
-Candidates:
-${JSON.stringify(candidates.map((c) => ({ id: c.applicant_id, name: c.full_name, headline: c.headline, skills: c.skills, bio: c.bio })))}`,
+Candidates (use only job-related evidence; do not infer or use protected personal characteristics):
+${JSON.stringify(candidates.map((c) => ({
+              id: c.applicant_id,
+              headline: c.headline,
+              skills: c.skills,
+              coverLetter: c.cover_letter,
+              location: c.location,
+              experienceLevel: c.experience_level,
+            })))}`,
               },
             ],
           },
