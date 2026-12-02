@@ -2,7 +2,7 @@
 
 ## Authentication and authorization
 
-Five AI server functions require a valid Supabase access token. The server verifies it with Supabase Auth using `auth.getUser(accessToken)`; user IDs and roles supplied by the browser are never treated as proof of identity.
+Five AI server functions require a valid Supabase access token. The server verifies it with Supabase Auth using `auth.getUser(accessToken)`; user IDs and roles supplied by the browser are never treated as proof of identity. The added database migration also restricts signup role assignment to `job_seeker` or `employer`, preventing client-controlled metadata from creating privileged roles.
 
 - Resume parsing, job recommendations, fraud checks, and duplicate checks require a valid signed-in session.
 - Career chat remains available to visitors without an account. Signed-in chat requests are verified; anonymous chat is grouped under a guest rate-limit bucket and must be protected by deployment-edge/WAF limits before public launch.
@@ -11,6 +11,7 @@ Five AI server functions require a valid Supabase access token. The server verif
 - The requested job is fetched with the caller's verified Supabase session, so the database's Row Level Security and company-management policies must permit access.
 - Applicant applications, profiles, and skills are loaded server-side only after job access is confirmed. Candidate details sent by the browser are no longer accepted as ranking input. Names and phone numbers are not sent to Gemini for candidate scoring.
 - The server needs `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the existing server-only `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) for the protected applicant/profile lookup.
+- Apply `20261202130000_harden_signup_role_assignment.sql` to the Supabase project before deploying this branch. Review existing `admin`, `super_admin`, `moderator`, `recruiter`, and `support` role assignments separately; the migration does not revoke previously assigned roles.
 
 ## Input and cost limits
 
