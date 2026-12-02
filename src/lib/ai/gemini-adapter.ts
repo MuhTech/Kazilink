@@ -142,77 +142,10 @@ ${JSON.stringify(jobs.map((j) => ({ id: j.id, title: j.title, location: j.locati
     }
   }
 
-  async rankCandidates(job: any, candidates: any[]): Promise<CandidateRanking[]> {
-    const ai = getGeminiClient();
-    if (!ai || !candidates || candidates.length === 0) {
-      return this.heuristicCandidateRankings(job, candidates);
-    }
-
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: `Rank applicants for this job posting in Tanzania and return JSON array of advisory match estimates.
-Required format: Array of { applicantId: string, overallScore: number (0-100), skillsScore: number, experienceScore: number, educationScore: number, locationScore: number, explanation: string }.
-Use only job-related evidence in the supplied skills, headline, cover letter, and location. Do not infer or use age, gender, ethnicity, disability, religion, nationality, family status, or other protected personal characteristics. Do not penalize applicants for missing information. Scores are advisory and must not be treated as automatic hiring decisions.
-
-Job Posting:
-Title: ${job.title}
-Requirements: ${job.requirements}
-Location: ${job.location}
-
-Candidates (use only job-related evidence; do not infer or use protected personal characteristics):
-${JSON.stringify(candidates.map((c) => ({
-              id: c.applicant_id,
-              headline: c.headline,
-              skills: c.skills,
-              coverLetter: c.cover_letter,
-              location: c.location,
-              experienceLevel: c.experience_level,
-            })))}`,
-              },
-            ],
-          },
-        ],
-      });
-
-      const text = response.text || "";
-      const cleaned = text
-        .replace(/```json/g, "")
-        .replace(/```/g, "")
-        .trim();
-      const parsedList = JSON.parse(cleaned);
-
-      return candidates.map((c) => {
-        const item = Array.isArray(parsedList)
-          ? parsedList.find((r) => r.applicantId === c.applicant_id)
-          : null;
-        return {
-          id: c.applicant_id,
-          job_id: job.id,
-          applicant_id: c.applicant_id,
-          overall_score: item?.overallScore || 75,
-          skills_score: item?.skillsScore || 75,
-          experience_score: item?.experienceScore || 70,
-          education_score: item?.educationScore || 80,
-          location_score: item?.locationScore || 80,
-          explanation: item?.explanation || "Strong general match based on profile qualifications.",
-          applicant: {
-            full_name: c.full_name || "Applicant",
-            headline: c.headline || "",
-            location: c.location || "",
-            phone: c.phone || "",
-          },
-        };
-      });
-    } catch (err) {
-      console.warn("[GeminiAdapter] Candidate ranking fallback:", err);
-      return this.heuristicCandidateRankings(job, candidates);
-    }
+  async rankCandidates(_jobId: string): Promise<CandidateRanking[]> {
+    throw new Error(
+      "Candidate ranking must use the authenticated server AI service so job ownership and applicant access can be verified.",
+    );
   }
 
   async careerAssistantChat(
@@ -401,25 +334,6 @@ Company: ${jobData.companyName || ""}`,
     };
   }
 
-  private heuristicCandidateRankings(job: any, candidates: any[]): CandidateRanking[] {
-    return candidates.map((c) => ({
-      id: c.applicant_id,
-      job_id: job.id,
-      applicant_id: c.applicant_id,
-      overall_score: 80,
-      skills_score: 80,
-      experience_score: 75,
-      education_score: 85,
-      location_score: 80,
-      explanation: "Qualified candidate with matching background and skills.",
-      applicant: {
-        full_name: c.full_name || "Applicant",
-        headline: c.headline || "",
-        location: c.location || "",
-        phone: c.phone || "",
-      },
-    }));
-  }
 }
 
 export const geminiAdapter = new GeminiAIAdapter();
