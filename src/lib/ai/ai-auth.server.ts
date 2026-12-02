@@ -9,9 +9,7 @@ type AuthenticatedAiContext = {
 
 function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
   if (!url || !key) {
     throw new Error("Supabase server configuration is incomplete.");
@@ -76,16 +74,8 @@ export async function requireAiRole(
  * Applicant and profile records are then loaded server-side, never trusted
  * from the browser payload.
  */
-export async function getAuthorizedJobApplicants(
-  context: AuthenticatedAiContext,
-  jobId: string,
-) {
-  await requireAiRole(context, [
-    "employer",
-    "recruiter",
-    "admin",
-    "super_admin",
-  ]);
+export async function getAuthorizedJobApplicants(context: AuthenticatedAiContext, jobId: string) {
+  const roles = await requireAiRole(context, ["employer", "recruiter", "admin", "super_admin"]);
 
   const { data: job, error: jobError } = await context.supabase
     .from("jobs")
@@ -96,6 +86,36 @@ export async function getAuthorizedJobApplicants(
   if (jobError || !job) {
     // Do not reveal whether another company's job exists.
     throw new Error("You cannot access applicants for this job.");
+  }
+
+  // Published jobs are publicly readable, so reading the job row alone does
+  // not prove employer ownership. Verify company ownership or membership
+  // explicitly with the verified user ID before using the service role.
+  const isAdministrator = roles.some((role) => role === "admin" || role === "super_admin");
+  if (!isAdministrator) {
+    const [companyResult, membershipResult] = await Promise.all([
+      supabaseAdmin
+        .from("companies")
+        .select("owner_id")
+        .eq("id", job.company_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("company_members")
+        .select("id")
+        .eq("company_id", job.company_id)
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+    ]);
+
+    if (companyResult.error || membershipResult.error) {
+      throw new Error("Unable to verify your access to this company's applicants.");
+    }
+
+    const isOwner = companyResult.data?.owner_id === context.userId;
+    const isMember = Boolean(membershipResult.data);
+    if (!isOwner && !isMember) {
+      throw new Error("You cannot access applicants for this job.");
+    }
   }
 
   const { data: applications, error: applicationsError } = await supabaseAdmin
