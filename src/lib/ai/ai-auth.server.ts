@@ -1,10 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type AuthenticatedAiContext = {
   userId: string;
-  supabase: ReturnType<typeof createClient<Database>>;
+  supabase: SupabaseClient<Database>;
 };
 
 function getSupabaseConfig() {
