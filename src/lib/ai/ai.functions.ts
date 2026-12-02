@@ -6,7 +6,6 @@ import type {
   CandidateRanking,
   ParsedResume,
 } from "@/types";
-import { getAuthorizedJobApplicants, requireAuthenticatedAiUser } from "./ai-auth.server";
 
 // These limits cap model cost and payload size before any Gemini request runs.
 const boundedRecord = z
@@ -50,6 +49,7 @@ async function runGuarded<T>(
 export const parseResumeFn = createServerFn({ method: "POST" })
   .validator(z.object({ accessToken: accessTokenSchema, resumeText: z.string().trim().min(1).max(12_000) }))
   .handler(async ({ data }): Promise<ParsedResume> => {
+    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
     const context = await requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("parseResume", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
@@ -76,7 +76,9 @@ export const getRecommendationsFn = createServerFn({ method: "POST" })
 export const rankCandidatesFn = createServerFn({ method: "POST" })
   .validator(z.object({ accessToken: accessTokenSchema, jobId: z.string().uuid() }))
   .handler(async ({ data }): Promise<CandidateRanking[]> => {
+    const { getAuthorizedJobApplicants } = await import("./ai-auth.server");
     const { job, candidates } = await getAuthorizedJobApplicants(data.accessToken, data.jobId);
+    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
     const context = await requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("rankCandidates", context.userId, async () => {
       const { geminiAdapter } = await import("./gemini-adapter");
