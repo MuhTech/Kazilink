@@ -83,6 +83,7 @@ const dict: Record<string, any> = {
       parseResumeTitle: "Upload Resume for Instant Profile Extraction",
       parseResumeDesc:
         "Paste CV text or upload a plain-text TXT file. AI can extract profile details from readable text.",
+      textResumeLabel: "Upload a plain-text CV (.TXT) for AI extraction",
       textResumeOnly: "For AI extraction, choose a plain-text TXT file or paste your CV text below. PDF and Word files can be uploaded securely from your profile.",
       textResumeSizeError: "Text file must be less than 5 MB.",
       parsing: "Analyzing resume with AI…",
@@ -278,6 +279,7 @@ const dict: Record<string, any> = {
       parseResumeTitle: "Pakia CV kwa Uchoraji wa Wasifu wa Papo Hapo",
       parseResumeDesc:
         "Bandika maandishi ya CV au pakia faili la TXT. AI inaweza kutoa taarifa za wasifu kutoka kwenye maandishi yanayosomeka.",
+      textResumeLabel: "Pakia CV ya maandishi (.TXT) kwa uchambuzi wa AI",
       textResumeOnly: "Kwa uchambuzi wa AI, chagua faili la maandishi la TXT au bandika maandishi ya CV hapa chini. PDF na Word unaweza kuzipakia kwa usalama kupitia wasifu wako.",
       textResumeSizeError: "Faili la maandishi lazima liwe chini ya MB 5.",
       parsing: "AI inachanganua CV yako…",
