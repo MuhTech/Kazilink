@@ -419,7 +419,6 @@ function JobDetail() {
             open={rankingModalOpen}
             onOpenChange={setRankingModalOpen}
             job={job}
-            applicants={applicantsQ.data || []}
           />
         )}
       </main>
