@@ -38,7 +38,7 @@ function MyApplications() {
       .update({ status: "withdrawn" })
       .eq("id", applicationId);
     if (error) {
-      toast.error(error.message);
+      toast.error(t.application.withdrawError);
       return;
     }
     toast.success(t.application.withdrawn);
@@ -80,7 +80,7 @@ function MyApplications() {
                     variant="outline"
                     onClick={() => withdraw(a.id)}
                   >
-                    Withdraw
+                    {t.application.withdraw}
                   </Button>
                 )}
               </div>
