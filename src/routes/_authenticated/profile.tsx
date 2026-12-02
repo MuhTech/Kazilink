@@ -212,7 +212,7 @@ export function ProfilePage() {
         })
         .eq("id", user.id)
         .then(({ error }) => {
-          if (error) toast.error("Your older profile details could not be migrated. Please save your profile again.");
+          if (error) toast.error(t.profile.profileMigrationError);
           else void qc.invalidateQueries({ queryKey: ["profile", user.id] });
         });
     }
@@ -303,15 +303,15 @@ export function ProfilePage() {
       docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
     if (!extension || !mimeByExtension[extension]) {
-      toast.error("Choose a PDF, DOC, or DOCX file.");
+      toast.error(t.profile.resumeTypeError);
       return;
     }
     if (file.size === 0 || file.size > 10 * 1024 * 1024) {
-      toast.error("Your CV must be between 1 byte and 10 MB.");
+      toast.error(t.profile.resumeSizeError);
       return;
     }
     if (file.type && file.type !== mimeByExtension[extension]) {
-      toast.error("The file type does not match its extension.");
+      toast.error(t.profile.resumeMimeError);
       return;
     }
 
@@ -345,9 +345,9 @@ export function ProfilePage() {
       }
 
       await qc.invalidateQueries({ queryKey: ["candidate-resume", user.id] });
-      toast.success("Your CV was uploaded securely.");
+      toast.success(t.profile.resumeUploadSuccess);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "CV upload failed. Please try again.");
+      toast.error(error instanceof Error ? error.message : t.profile.resumeUploadError);
     } finally {
       setResumeUploading(false);
     }
@@ -442,7 +442,7 @@ export function ProfilePage() {
             <Card className="border-border/80 bg-card p-5 rounded-2xl space-y-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-emerald-500" /> Resume / CV
+                  <FileText className="w-4 h-4 text-emerald-500" /> {t.profile.resume}
                 </h4>
                 <Badge variant="outline" className="text-[10px]">
                   PDF / Word
@@ -454,7 +454,7 @@ export function ProfilePage() {
                   <div className="p-3 rounded-xl bg-muted/60 border border-border/60 flex items-center justify-between text-xs">
                     <div className="truncate font-medium text-foreground">{resumeQ.data.file_name}</div>
                     <Badge variant="secondary" className="text-[10px]">
-                      Uploaded
+                      {t.profile.resumeUploaded}
                     </Badge>
                   </div>
                   <Button
@@ -463,20 +463,20 @@ export function ProfilePage() {
                     onClick={handleDownloadResume}
                     className="w-full h-9 rounded-xl text-xs"
                   >
-                    Download CV
+                    {t.profile.downloadResume}
                   </Button>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">No CV uploaded yet.</p>
+                <p className="text-xs text-muted-foreground">{t.profile.noResume}</p>
               )}
               <p className="text-[11px] text-muted-foreground">
-                Your CV is stored privately. Only your account can access the file.
+                {t.profile.resumePrivate}
               </p>
 
               <div className="space-y-2">
                 <label className="cursor-pointer inline-flex items-center justify-center w-full h-10 px-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold gap-2 transition">
                   <UploadCloud className="w-4 h-4" />
-                  <span>{resumeUploading ? "Uploading CV..." : "Upload New Resume File"}</span>
+                  <span>{resumeUploading ? t.profile.uploadingResume : t.profile.uploadResume}</span>
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx"
