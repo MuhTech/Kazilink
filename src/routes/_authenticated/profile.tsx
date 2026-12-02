@@ -138,39 +138,64 @@ export function ProfilePage() {
     }
   }, [profileQ.data]);
 
-  // Load custom local attributes
+  // Load cloud profile details. Older browser-only entries are copied to Supabase once.
   useEffect(() => {
-    if (user?.id) {
-      const savedSkills = localStorage.getItem(`kazilink_skills_${user.id}`);
-      if (savedSkills) {
-        try {
-          setSkills(JSON.parse(savedSkills));
-        } catch {
-          // ignore invalid cache
-        }
-      }
+    if (!user?.id || !profileQ.data) return;
 
-      const savedExp = localStorage.getItem(`kazilink_exp_${user.id}`);
-      if (savedExp) {
-        try {
-          setExperiences(JSON.parse(savedExp));
-        } catch {
-          // ignore invalid cache
-        }
+    const profile = profileQ.data;
+    const needsLegacyMigration = !profile.extended_profile_migrated_at;
+    const readLegacy = <T,>(key: string, fallback: T): T => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : fallback;
+      } catch {
+        return fallback;
       }
+    };
 
-      const savedEdu = localStorage.getItem(`kazilink_edu_${user.id}`);
-      if (savedEdu) {
-        try {
-          setEducations(JSON.parse(savedEdu));
-        } catch {
-          // ignore invalid cache
-        }
-      }
+    const nextSkills =
+      needsLegacyMigration && (profile.skills?.length ?? 0) === 0
+        ? readLegacy<string[]>(`kazilink_skills_${user.id}`, profile.skills ?? [])
+        : profile.skills ?? [];
+    const nextExperiences =
+      needsLegacyMigration && (profile.experience?.length ?? 0) === 0
+        ? readLegacy<WorkExperience[]>(`kazilink_exp_${user.id}`, profile.experience as WorkExperience[])
+        : (profile.experience as WorkExperience[]) ?? [];
+    const nextEducations =
+      needsLegacyMigration && (profile.education?.length ?? 0) === 0
+        ? readLegacy<Education[]>(`kazilink_edu_${user.id}`, profile.education as Education[])
+        : (profile.education as Education[]) ?? [];
+
+    setSkills(nextSkills);
+    setExperiences(nextExperiences);
+    setEducations(nextEducations);
+    setCertificates((profile.certificates as unknown as Certificate[]) ?? []);
+    setPortfolioLinks(
+      (profile.portfolio_links as unknown as typeof portfolioLinks) ?? {
+        website: "",
+        linkedin: "",
+        github: "",
+      },
+    );
+
+    if (needsLegacyMigration) {
+      void supabase
+        .from("profiles")
+        .update({
+          skills: nextSkills,
+          experience: nextExperiences as unknown as import("@/integrations/supabase/types").Json,
+          education: nextEducations as unknown as import("@/integrations/supabase/types").Json,
+          extended_profile_migrated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id)
+        .then(({ error }) => {
+          if (error) toast.error("Your older profile details could not be migrated. Please save your profile again.");
+          else void qc.invalidateQueries({ queryKey: ["profile", user.id] });
+        });
     }
-  }, [user?.id]);
+  }, [user?.id, profileQ.data]);
 
-  const saveProfile = async (e: React.FormEvent) => {
+  const saveProfile = async (e: React.FormEvent | React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     const parsed = profileSchema.safeParse(form);
     if (!parsed.success) {
@@ -179,19 +204,23 @@ export function ProfilePage() {
     }
     setSaving(true);
     try {
-      const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user!.id);
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          ...parsed.data,
+          skills,
+          experience: experiences as unknown as import("@/integrations/supabase/types").Json,
+          education: educations as unknown as import("@/integrations/supabase/types").Json,
+          certificates: certificates as unknown as import("@/integrations/supabase/types").Json,
+          portfolio_links: portfolioLinks as unknown as import("@/integrations/supabase/types").Json,
+          extended_profile_migrated_at: new Date().toISOString(),
+        })
+        .eq("id", user!.id);
       if (error) {
         toast.error(error.message);
         return;
       }
       setLang(parsed.data.preferred_language);
-
-      // Persist extended fields
-      if (user?.id) {
-        localStorage.setItem(`kazilink_skills_${user.id}`, JSON.stringify(skills));
-        localStorage.setItem(`kazilink_exp_${user.id}`, JSON.stringify(experiences));
-        localStorage.setItem(`kazilink_edu_${user.id}`, JSON.stringify(educations));
-      }
 
       toast.success(t.profile.saved);
       await qc.invalidateQueries({ queryKey: ["profile", user?.id] });
