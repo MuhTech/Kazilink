@@ -85,7 +85,10 @@ export const getRecommendationsFn = createServerFn({ method: "POST" })
 export const rankCandidatesFn = createServerFn({ method: "POST" })
   .validator(z.object({ accessToken: accessTokenSchema, jobId: z.string().uuid() }))
   .handler(async ({ data }): Promise<CandidateRanking[]> => {
-    const { getAuthorizedJobApplicants, requireAuthenticatedAiUser } = await import("./ai-auth.server");
+    const {
+      getAuthorizedJobApplicants,
+      requireAuthenticatedAiUser,
+    } = await import("./ai-auth.server");
     const context = await requireAuthenticatedAiUser(data.accessToken);
     return runGuarded("rankCandidates", context.userId, async () => {
       const { job, candidates } = await getAuthorizedJobApplicants(context, data.jobId);
@@ -159,11 +162,13 @@ export const detectDuplicateJobFn = createServerFn({ method: "POST" })
       existingJobs: boundedRecords,
     }),
   )
-  .handler(async ({ data }): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> => {
-    const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
-    const context = await requireAuthenticatedAiUser(data.accessToken);
-    return runGuarded("detectDuplicateJob", context.userId, async () => {
-      const { geminiAdapter } = await import("./gemini-adapter");
-      return geminiAdapter.detectDuplicateJob(data.newJob, data.existingJobs);
-    });
-  });
+  .handler(
+    async ({ data }): Promise<{ isDuplicate: boolean; score: number; existingJobId?: string }> => {
+      const { requireAuthenticatedAiUser } = await import("./ai-auth.server");
+      const context = await requireAuthenticatedAiUser(data.accessToken);
+      return runGuarded("detectDuplicateJob", context.userId, async () => {
+        const { geminiAdapter } = await import("./gemini-adapter");
+        return geminiAdapter.detectDuplicateJob(data.newJob, data.existingJobs);
+      });
+    },
+  );
