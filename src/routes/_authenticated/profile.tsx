@@ -340,6 +340,9 @@ export function ProfilePage() {
               ) : (
                 <p className="text-xs text-muted-foreground">No CV selected yet.</p>
               )}
+              <p className="text-[11px] text-muted-foreground">
+                File storage is not connected yet. Selecting a CV here does not upload or save it.
+              </p>
 
               <div className="space-y-2">
                 <label className="cursor-pointer inline-flex items-center justify-center w-full h-10 px-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold gap-2 transition">
