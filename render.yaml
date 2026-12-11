@@ -1,0 +1,32 @@
+# Render Blueprint for KaziLink (Docker web service).
+# Secrets use sync: false, so Render asks for the values in the dashboard and
+# they are never stored in Git. Supabase stays a separate backend.
+services:
+  - type: web
+    name: kazilink
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Free services sleep after ~15 minutes idle. Change to "starter" for
+    # an always-on service (paid).
+    plan: free
+    branch: main
+    # Deploy only after the repository's CI checks pass.
+    autoDeployTrigger: checksPass
+    healthCheckPath: /
+    envVars:
+      # Public values, baked into the browser bundle at build time.
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: VITE_SUPABASE_PROJECT_ID
+        sync: false
+      # Server-side values, runtime only.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
